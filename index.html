@@ -3,126 +3,114 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Aviasales Copy</title>
+    <title>Flight Search Mini App</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
-        :root { --blue: #0085FF; --orange: #FF8E01; --bg: #F2F5F8; }
-        body { font-family: -apple-system, system-ui, sans-serif; background: var(--bg); margin: 0; padding: 0; }
-        
-        .header { background: var(--blue); padding: 40px 20px 60px; color: white; text-align: center; }
-        .logo { font-size: 24px; font-weight: 800; letter-spacing: -1px; }
-
-        .search-form { background: white; margin: -40px 16px 20px; border-radius: 12px; padding: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
-        .input-box { display: flex; align-items: center; border-bottom: 1px solid #f0f0f0; padding: 12px 4px; position: relative; }
-        .input-box:last-of-type { border: none; }
-        .input-box i { width: 24px; color: #8291A3; font-style: normal; }
-        input { border: none; outline: none; width: 100%; font-size: 16px; color: #1f1f1f; background: transparent; }
-        
-        .btn-search { background: var(--orange); color: white; border: none; width: 100%; padding: 16px; border-radius: 8px; font-size: 18px; font-weight: bold; margin-top: 10px; cursor: pointer; }
-
-        .suggestions { position: absolute; top: 100%; left: 0; right: 0; background: white; z-index: 1000; border-radius: 0 0 12px 12px; box-shadow: 0 10px 20px rgba(0,0,0,0.1); display: none; max-height: 250px; overflow-y: auto; }
-        .s-item { padding: 14px; border-bottom: 1px solid #f8f8f8; display: flex; justify-content: space-between; align-items: center; }
-        .s-item .city { font-weight: 500; }
-        .s-item .code { color: #8291A3; font-size: 12px; font-weight: bold; }
-
-        #loading-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: white; z-index: 9999; text-align: center; padding-top: 50%; }
-        .plane-anim { font-size: 40px; animation: fly 2s infinite linear; }
-        @keyframes fly { 0% { transform: translateX(-100px); } 100% { transform: translateX(100vw); } }
+        :root { --tg-theme-button-color: #248b92; --tg-theme-button-text-color: #ffffff; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; 
+               background-color: var(--tg-theme-bg-color, #f5f5f5); color: var(--tg-theme-text-color, #222); margin: 0; padding: 15px; }
+        .card { background: var(--tg-theme-secondary-bg-color, #fff); border-radius: 12px; padding: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        h2 { margin-top: 0; font-size: 1.2rem; display: flex; align-items: center; gap: 8px; }
+        .input-group { margin-bottom: 15px; position: relative; }
+        label { display: block; font-size: 0.8rem; margin-bottom: 5px; opacity: 0.7; }
+        input { width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; font-size: 1rem; outline: none; }
+        .btn { width: 100%; padding: 15px; background-color: var(--tg-theme-button-color); color: var(--tg-theme-button-text-color); 
+               border: none; border-radius: 8px; font-weight: bold; font-size: 1rem; cursor: pointer; margin-top: 10px; }
+        /* Список городов */
+        .autocomplete-list { position: absolute; background: white; border: 1px solid #ddd; width: 100%; z-index: 100; 
+                             border-radius: 0 0 8px 8px; max-height: 150px; overflow-y: auto; display: none; }
+        .autocomplete-item { padding: 10px; cursor: pointer; border-bottom: 1px solid #eee; font-size: 0.9rem; color: #333; }
+        .autocomplete-item:hover { background-color: #f0f0f0; }
+        .loader { display: none; text-align: center; margin-top: 15px; font-size: 0.9rem; color: var(--tg-theme-hint-color); }
     </style>
 </head>
 <body>
 
-<div id="loading-overlay">
-    <div class="plane-anim">✈️</div>
-    <p>Ищем самые дешевые билеты...</p>
-</div>
-
-<div class="header">
-    <div class="logo">aviasales <span style="font-weight: 300; opacity: 0.8;">clone</span></div>
-</div>
-
-<div class="search-form">
+<div class="card">
+    <h2>✈️ Поиск выгодных перелетов</h2>
+    
     <div class="input-group">
-        <div class="input-box">
-            <i>🛫</i>
-            <input type="text" id="origin" placeholder="Откуда" autocomplete="off">
-            <div id="orig-s" class="suggestions"></div>
-        </div>
-        <div class="input-box">
-            <i>🛬</i>
-            <input type="text" id="dest" placeholder="Куда" autocomplete="off">
-            <div id="dest-s" class="suggestions"></div>
-        </div>
-        <div class="input-box">
-            <i>📅</i>
-            <input type="date" id="date">
-        </div>
+        <label>Откуда</label>
+        <input type="text" id="origin" placeholder="Город или код (MOW)" autocomplete="off">
+        <div id="origin-list" class="autocomplete-list"></div>
     </div>
-    <button class="btn-search" onclick="submitSearch()">Найти билеты</button>
+
+    <div class="input-group">
+        <label>Куда</label>
+        <input type="text" id="destination" placeholder="Город или код (DXB)" autocomplete="off">
+        <div id="dest-list" class="autocomplete-list"></div>
+    </div>
+
+    <div class="input-group">
+        <label>Дата вылета</label>
+        <input type="date" id="dep-date">
+    </div>
+
+    <button class="btn" id="search-btn">Найти билеты</button>
+    <div class="loader" id="loader">🔎 Ищем лучшие цены на серверах Авиасейлс...</div>
 </div>
 
 <script>
     const tg = window.Telegram.WebApp;
     tg.expand();
 
-    let codes = { origin: "", dest: "" };
+    // Функция автокомплита городов
+    async function setupAutocomplete(inputId, listId) {
+        const input = document.getElementById(inputId);
+        const list = document.getElementById(listId);
 
-    async function searchCities(text, type) {
-        if(text.length < 2) return;
-        const sBox = document.getElementById(type === 'origin' ? 'orig-s' : 'dest-s');
-        
-        // Используем JSONP-подобный подход через fetch (библиотека подсказок Aviasales)
-        try {
-            const r = await fetch(`https://autocomplete.travelpayouts.com/jsearch?static=1&limit=5&term=${text}&lang=ru`);
-            const data = await r.json();
-            sBox.innerHTML = '';
-            if(data.length > 0) {
-                sBox.style.display = 'block';
-                data.forEach(item => {
-                    const el = document.createElement('div');
-                    el.className = 's-item';
-                    el.innerHTML = `<span class="city">${item.name}</span><span class="code">${item.code}</span>`;
-                    el.onclick = () => {
-                        document.getElementById(type).value = item.name;
-                        codes[type] = item.code;
-                        sBox.style.display = 'none';
-                    };
-                    sBox.appendChild(el);
-                });
-            }
-        } catch(e) {}
+        input.addEventListener('input', async () => {
+            const query = input.value.trim();
+            if (query.length < 2) { list.style.display = 'none'; return; }
+
+            try {
+                const response = await fetch(`https://autocomplete.travelpayouts.com/jsearch?static=1&limit=5&term=${query}&lang=ru`);
+                const cities = await response.json();
+                
+                list.innerHTML = '';
+                if (cities.length > 0) {
+                    list.style.display = 'block';
+                    cities.forEach(city => {
+                        const item = document.createElement('div');
+                        item.className = 'autocomplete-item';
+                        item.innerText = `${city.name} (${city.code})`;
+                        item.onclick = () => {
+                            input.value = city.name;
+                            input.dataset.code = city.code;
+                            list.style.display = 'none';
+                        };
+                        list.appendChild(item);
+                    });
+                }
+            } catch (e) { console.error(e); }
+        });
     }
 
-    document.getElementById('origin').oninput = (e) => searchCities(e.target.value, 'origin');
-    document.getElementById('dest').oninput = (e) => searchCities(e.target.value, 'dest');
+    setupAutocomplete('origin', 'origin-list');
+    setupAutocomplete('destination', 'dest-list');
 
-    async function submitSearch() {
-        const date = document.getElementById('date').value;
-        
-        // Если пользователь не кликнул, пробуем найти код по названию еще раз
-        if(!codes.origin) {
-            const res = await fetch(`https://autocomplete.travelpayouts.com/jsearch?static=1&limit=1&term=${document.getElementById('origin').value}&lang=ru`);
-            const d = await res.json();
-            if(d[0]) codes.origin = d[0].code;
-        }
-        if(!codes.dest) {
-            const res = await fetch(`https://autocomplete.travelpayouts.com/jsearch?static=1&limit=1&term=${document.getElementById('dest').value}&lang=ru`);
-            const d = await res.json();
-            if(d[0]) codes.dest = d[0].code;
-        }
+    // Клик по кнопке поиска
+    document.getElementById('search-btn').onclick = function() {
+        const origin = document.getElementById('origin').dataset.code || document.getElementById('origin').value;
+        const dest = document.getElementById('destination').dataset.code || document.getElementById('destination').value;
+        const date = document.getElementById('dep-date').value;
 
-        if(!codes.origin || !codes.dest || !date) {
-            alert("Выберите города из списка и дату");
+        if (!origin || !dest || !date) {
+            tg.showAlert("Заполните все поля, выбрав города из списка");
             return;
         }
 
-        document.getElementById('loading-overlay').style.display = 'block';
+        document.getElementById('loader').style.display = 'block';
+        this.disabled = true;
 
-        const data = { origin: codes.origin, dest: codes.dest, date: date };
+        // Отправляем данные боту
+        const data = { origin, dest, date };
         tg.sendData(JSON.stringify(data));
         
-        setTimeout(() => tg.close(), 1500);
-    }
+        // Закрываем приложение (опционально, можно оставить до получения данных)
+        setTimeout(() => { tg.close(); }, 1500);
+    };
 </script>
+
 </body>
 </html>
