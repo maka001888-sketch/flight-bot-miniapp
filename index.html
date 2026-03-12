@@ -3,60 +3,138 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Скидки на Авиабилеты</title>
+    <title>Flight Discount Mini App</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: var(--tg-theme-bg-color, #fff); color: var(--tg-theme-text-color, #000); margin: 0; padding: 20px; }
-        .card { background: var(--tg-theme-secondary-bg-color, #f0f0f0); padding: 15px; border-radius: 12px; margin-bottom: 15px; border: 1px solid rgba(0,0,0,0.1); }
-        input { width: 100%; padding: 10px; margin: 8px 0; border-radius: 8px; border: 1px solid #ccc; box-sizing: border-box; }
-        .btn { background: #0088cc; color: white; border: none; padding: 12px; width: 100%; border-radius: 8px; font-weight: bold; cursor: pointer; }
-        .price-old { text-decoration: line-through; color: #888; font-size: 0.9em; }
-        .price-new { color: #2ecc71; font-size: 1.3em; font-weight: bold; }
-        .ticket-info { margin-bottom: 10px; }
+        :root {
+            --tg-theme-bg-color: #ffffff;
+            --tg-theme-text-color: #222222;
+            --tg-theme-button-color: #0088cc;
+            --accent-color: #2ecc71;
+        }
+        body {
+            font-family: -apple-system, system-ui, sans-serif;
+            background-color: var(--tg-theme-bg-color);
+            color: var(--tg-theme-text-color);
+            margin: 0; padding: 16px;
+        }
+        .search-box {
+            background: #f1f1f1;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+        }
+        input {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            border-radius: 10px;
+            border: 1px solid #ddd;
+            font-size: 16px;
+        }
+        .btn-search {
+            background-color: var(--tg-theme-button-color);
+            color: white;
+            border: none;
+            padding: 14px;
+            width: 100%;
+            border-radius: 10px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        .ticket-card {
+            border: 1px solid #eee;
+            border-radius: 15px;
+            padding: 16px;
+            margin-bottom: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+        .price-row { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+        .old-price { text-decoration: line-through; color: #888; font-size: 14px; }
+        .new-price { color: var(--accent-color); font-size: 20px; font-weight: bold; }
+        .route { font-weight: bold; font-size: 18px; margin-bottom: 5px; }
+        .buy-btn {
+            background: #222;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+        }
     </style>
 </head>
 <body>
-    <h2>✈️ Поиск билетов со скидкой</h2>
+
+    <h3>✈️ Поиск выгодных перелетов</h3>
     
-    <div class="card">
-        <input type="text" id="origin" placeholder="Откуда (например, MOW)">
-        <input type="text" id="destination" placeholder="Куда (например, DXB)">
+    <div class="search-box">
+        <input type="text" id="origin" placeholder="Откуда (например, MOW)" value="MOW">
+        <input type="text" id="destination" placeholder="Куда (например, DXB)" value="DXB">
         <input type="date" id="date">
-        <button class="btn" onclick="searchFlights()">Найти билеты</button>
+        <button class="btn-search" onclick="performSearch()">Найти билеты</button>
     </div>
 
+    <div id="loader" style="display:none; text-align:center;">🔍 Ищем лучшие цены...</div>
     <div id="results"></div>
 
     <script>
         const tg = window.Telegram.WebApp;
+        const TRAVEL_TOKEN = "c6dd78e239fcf7c47f3f9fd58c0e2b8c";
         tg.expand();
 
-        function searchFlights() {
+        async function performSearch() {
+            const origin = document.getElementById('origin').value.toUpperCase();
+            const destination = document.getElementById('destination').value.toUpperCase();
+            const date = document.getElementById('date').value;
             const resultsDiv = document.getElementById('results');
-            resultsDiv.innerHTML = "Ищем лучшие варианты...";
+            const loader = document.getElementById('loader');
 
-            // Имитация получения данных (в следующем шаге свяжем с API)
-            setTimeout(() => {
-                const realPrice = 12000; // Допустим, это цена из Aviasales
-                const discount = 0.30; // 30% скидка
-                const finalPrice = Math.floor(realPrice * (1 - discount));
+            if(!date) { alert("Выберите дату"); return; }
 
-                resultsDiv.innerHTML = `
-                    <div class="card">
-                        <div class="ticket-info">
-                            <strong>Рейс найден!</strong><br>
-                            Обычная цена: <span class="price-old">${realPrice} ₽</span><br>
-                            Ваша цена: <span class="price-new">${finalPrice} ₽</span>
-                        </div>
-                        <button class="btn" onclick="contactManager()">Забронировать через менеджера</button>
-                    </div>
-                `;
-            }, 1000);
+            loader.style.display = 'block';
+            resultsDiv.innerHTML = '';
+
+            try {
+                // Прямой запрос к API Travelpayouts
+                const response = await fetch(`https://api.travelpayouts.com/v3/prices_for_dates?origin=${origin}&destination=${destination}&departure_at=${date}&currency=rub&token=${TRAVEL_TOKEN}`);
+                const json = await response.json();
+
+                loader.style.display = 'none';
+
+                if (json.data && json.data.length > 0) {
+                    json.data.forEach(flight => {
+                        const realPrice = flight.price;
+                        const myPrice = Math.floor(realPrice * 0.7); // Скидка 30%
+                        
+                        const card = document.createElement('div');
+                        card.className = 'ticket-card';
+                        card.innerHTML = `
+                            <div class="route">${flight.origin} ➔ ${flight.destination}</div>
+                            <div style="font-size:12px; color:666;">Рейс: ${flight.flight_number} | ${flight.airline}</div>
+                            <div class="price-row">
+                                <div>
+                                    <span class="old-price">${realPrice.toLocaleString()} ₽</span><br>
+                                    <span class="new-price">${myPrice.toLocaleString()} ₽</span>
+                                </div>
+                                <button class="buy-btn" onclick="order('${flight.origin}-${flight.destination}', ${myPrice})">Заказать</button>
+                            </div>
+                        `;
+                        resultsDiv.appendChild(card);
+                    });
+                } else {
+                    resultsDiv.innerHTML = '❌ Билеты не найдены на эту дату.';
+                }
+            } catch (e) {
+                loader.style.display = 'none';
+                alert("Ошибка при поиске. Проверьте коды городов.");
+            }
         }
 
-        function contactManager() {
-            // Замени 'твой_юзернейм' на свой ник в ТГ
-            window.open("https://t.me/твой_юзернейм", "_blank");
+        function order(route, price) {
+            // Замени на свой юзернейм
+            const manager = "https://t.me/твой_юзернейм"; 
+            window.open(`${manager}?text=Привет! Хочу купить билет ${route} за ${price} руб.`, '_blank');
         }
     </script>
 </body>
